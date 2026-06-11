@@ -1,0 +1,6 @@
+{
+  "name": "Quiz Management System",
+  "description": "A comprehensive web application for managing, attempting, and analyzing quizzes, featuring AI-powered quiz generation from uploaded documents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

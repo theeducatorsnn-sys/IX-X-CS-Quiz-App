@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents an authenticated user, either admin or student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique user ID" },
+        "name": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "User email address" },
+        "role": { "type": "string", "enum": ["admin", "student"], "description": "Role corresponding to user rights" },
+        "class": { "type": "string", "description": "Optional class or grade details of the student" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when user was created" }
+      },
+      "required": ["id", "name", "email", "role", "createdAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Represents a quiz created by administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique quiz ID" },
+        "title": { "type": "string", "description": "Title of the quiz" },
+        "description": { "type": "string", "description": "Short description of what the quiz covers" },
+        "instructions": { "type": "string", "description": "Detailed instructions shown before starting" },
+        "category": { "type": "string", "description": "Category of the quiz" },
+        "duration": { "type": "integer", "description": "Duration in minutes" },
+        "status": { "type": "string", "enum": ["published", "draft"], "description": "Whether the quiz is active or in drafting status" },
+        "questions": { "type": "array", "description": "List of questions inside the quiz" },
+        "attemptsCount": { "type": "integer", "description": "Total attempts count for analytics" },
+        "avgScore": { "type": "number", "description": "Average percentage achieved by students" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["id", "title", "description", "category", "duration", "status", "questions", "createdAt"]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Represents a completed quiz attempt by a student.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique attempt ID" },
+        "quizId": { "type": "string", "description": "Associated quiz ID" },
+        "quizTitle": { "type": "string", "description": "Title of the associated quiz" },
+        "studentId": { "type": "string", "description": "User ID of the taking student" },
+        "studentName": { "type": "string", "description": "Name of the taking student" },
+        "studentEmail": { "type": "string", "description": "Email of the taking student" },
+        "answers": { "type": "object", "description": "Map of questionId to selected/written answers" },
+        "score": { "type": "integer", "description": "Total marks or points awarded" },
+        "totalPoints": { "type": "integer", "description": "Total possible points for the quiz" },
+        "totalQuestions": { "type": "integer", "description": "Total questions counts in quiz" },
+        "percentage": { "type": "number", "description": "Calculated score divided by total multiplied by 100" },
+        "submittedAt": { "type": "string", "format": "date-time", "description": "Timestamp of submission" },
+        "timeTaken": { "type": "integer", "description": "Time taken in seconds" }
+      },
+      "required": ["id", "quizId", "quizTitle", "studentId", "studentName", "studentEmail", "answers", "score", "totalPoints", "totalQuestions", "percentage", "submittedAt", "timeTaken"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User registration profiles and roles."
+    },
+    "/quizzes/{quizId}": {
+      "schema": "Quiz",
+      "description": "Quizzes list managed by admin."
+    },
+    "/attempts/{attemptId}": {
+      "schema": "Attempt",
+      "description": "Students individual attempt results and details."
+    }
+  }
+}

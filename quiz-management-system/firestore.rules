@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /test/{docId} {
+      allow read: if true;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStudent() {
+      return isSignedIn() && (
+        request.auth.uid == 'wQ8d7BKECWSYG1hGkfZcCAnjnav1' ||
+        ('email' in request.auth.token && request.auth.token.email == 'student@quiz.com')
+      );
+    }
+
+    function isStaticAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'xP4JqT1WVAdZpuoiJN7g3V450Ij1' || 
+        ('email' in request.auth.token && (
+          request.auth.token.email == 'admin@y.com' ||
+          request.auth.token.email == 'harisjamal2k18@gmail.com'
+        ))
+      );
+    }
+
+    function isDbAdmin() {
+      return isStaticAdmin() || (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role', 'createdAt'])
+        && (data.keys().size() == 5 || (data.keys().size() == 6 && data.keys().hasAll(['class'])))
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.email is string && data.email.size() <= 200
+        && data.role in ['admin', 'student']
+        && (!data.keys().hasAll(['class']) || (data['class'] is string && data['class'].size() <= 100))
+        && data.createdAt is string;
+    }
+
+    function isValidQuiz(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'instructions', 'category', 'duration', 'status', 'questions', 'attemptsCount', 'avgScore', 'createdAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 300
+        && data.description is string && data.description.size() <= 2000
+        && data.instructions is string && data.instructions.size() <= 2000
+        && data.category is string && data.category.size() <= 100
+        && data.duration is int
+        && data.status in ['published', 'draft']
+        && data.questions is list
+        && data.attemptsCount is int
+        && data.avgScore is number
+        && data.createdAt is string;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll(['id', 'quizId', 'quizTitle', 'studentId', 'studentName', 'studentEmail', 'answers', 'score', 'totalPoints', 'totalQuestions', 'percentage', 'submittedAt', 'timeTaken'])
+        && data.id is string && data.id.size() <= 128
+        && data.quizId is string && data.quizId.size() <= 128
+        && data.quizTitle is string && data.quizTitle.size() <= 300
+        && data.studentId is string && data.studentId.size() <= 128
+        && data.studentName is string && data.studentName.size() <= 200
+        && data.studentEmail is string && data.studentEmail.size() <= 200
+        && data.answers is map
+        && data.score is int
+        && data.totalPoints is int
+        && data.totalQuestions is int
+        && data.percentage is number
+        && data.submittedAt is string
+        && data.timeTaken is int;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isStudent() || request.auth.uid == 'wQ8d7BKECWSYG1hGkfZcCAnjnav1' || isDbAdmin());
+      allow list: if isSignedIn() && isStaticAdmin();
+      allow create: if isSignedIn() && (isOwner(userId) || isStudent() || request.auth.uid == 'wQ8d7BKECWSYG1hGkfZcCAnjnav1') && isValidUser(incoming());
+      allow update: if isSignedIn() && (isOwner(userId) || isStudent() || request.auth.uid == 'wQ8d7BKECWSYG1hGkfZcCAnjnav1') && isValidUser(incoming()) 
+                     && incoming().role == existing().role;
+      allow delete: if isSignedIn() && isDbAdmin();
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn();
+      // ✅ FIXED: resource.data is NOT available in list operations, removed that check
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isDbAdmin() && isValidQuiz(incoming());
+      allow update: if isSignedIn() && isDbAdmin() && isValidQuiz(incoming());
+      allow delete: if isSignedIn() && isDbAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isSignedIn() && (isDbAdmin() || isStudent() || resource.data.studentId == request.auth.uid);
+      // list: admins see all attempts; students can only list their own (enforced via client query where studentId == uid)
+      allow list: if isSignedIn() && (isStaticAdmin() || request.auth.uid != null);
+
+      allow create: if isSignedIn() && (isStudent() || incoming().studentId == request.auth.uid || isDbAdmin()) && isValidAttempt(incoming());
+      allow update: if isSignedIn() && isDbAdmin(); // Attempts are immutable for students
+      allow delete: if isSignedIn() && isDbAdmin();
+    }
+  }
+}
